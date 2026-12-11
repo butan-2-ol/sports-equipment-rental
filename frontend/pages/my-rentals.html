@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>My Rentals — Sports Equipment Rental</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex">
+
+    <div id="sidebar-overlay" onclick="toggleMobileSidebar()" class="hidden fixed inset-0 bg-black/40 z-30 md:hidden"></div>
+
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 w-64 bg-white border-r border-gray-200 flex flex-col px-4 py-6 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+        <div class="flex items-center justify-between gap-2 px-2 mb-8">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🏐</span>
+                <span class="font-semibold text-lg text-gray-800">SportsRent</span>
+            </div>
+            <button onclick="toggleMobileSidebar()" class="md:hidden text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+        <nav class="flex flex-col gap-1 text-sm mb-6">
+            <a href="catalog.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100">📦 Catalog</a>
+            <a href="my-rentals.html" class="flex items-center gap-3 px-3 py-2 rounded-lg bg-orange-50 text-orange-600 font-medium">📋 My Rentals</a>
+            <a id="admin-link" href="admin-dashboard.html" class="hidden items-center gap-3 px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100">🛠️ Admin Dashboard</a>
+        </nav>
+        <div class="mt-auto pt-6">
+            <div id="nav-user" class="text-sm"></div>
+        </div>
+    </aside>
+
+    <main class="flex-1 px-8 py-6">
+        <div class="flex items-center justify-between mb-6 gap-3">
+            <button onclick="toggleMobileSidebar()" class="md:hidden text-gray-600 text-2xl leading-none">☰</button>
+            <h1 class="text-xl font-semibold text-gray-800 flex-1">My Orders</h1>
+            <div class="flex gap-2" id="status-filters"></div>
+        </div>
+
+        <p id="status-text" class="text-sm text-gray-500 mb-4"></p>
+
+        <div id="orders-list" class="flex flex-col gap-3"></div>
+    </main>
+
+    <script src="../js/app.js"></script>
+    <script>
+        const user = authGuard();
+        if (user && (user.role === 'admin' || user.role === 'staff')) {
+            document.getElementById('admin-link').classList.remove('hidden');
+            document.getElementById('admin-link').classList.add('flex');
+        }
+
+        const STATUS_STYLES = {
+            pending:   'bg-yellow-100 text-yellow-700',
+            approved:  'bg-green-100 text-green-700',
+            rejected:  'bg-red-100 text-red-700',
+            returned:  'bg-indigo-100 text-indigo-700',
+            cancelled: 'bg-gray-100 text-gray-600',
+            overdue:   'bg-red-200 text-red-800',
+        };
+
+        let allOrdersCache = [];
+        let activeFilter = 'all';
+
+        function formatDateTime(isoString) {
+            if (!isoString) return '—';
+            const d = new Date(isoString);
+            return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function renderFilters() {
+            const statuses = ['all', 'pending', 'approved', 'rejected', 'returned', 'cancelled', 'overdue'];
+            const container = document.getElementById('status-filters');
+            container.innerHTML = statuses.map(s => `
+                <button onclick="setFilter('${s}')"
+                    class="text-xs px-3 py-1.5 rounded-full border capitalize
+                    ${activeFilter === s ? 'border-orange-400 bg-orange-50 text-orange-600 font-medium' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}">
+                    ${s}
+                </button>
+            `).join('');
+        }
+
+        function setFilter(status) {
+            activeFilter = status;
+            renderFilters();
+            renderList();
+        }
+
+        function renderSkeletons() {
+            const list = document.getElementById('orders-list');
+            list.innerHTML = Array(3).fill(0).map(() => `
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm animate-pulse">
+                    <div class="h-4 bg-gray-200 rounded w-1/3 mb-2"></div>
+                    <div class="h-3 bg-gray-100 rounded w-2/3 mb-1"></div>
+                    <div class="h-3 bg-gray-100 rounded w-1/4"></div>
+                </div>
+            `).join('');
+        }
+
+        function renderList() {
+            const list = document.getElementById('orders-list');
+            const statusText = document.getElementById('status-text');
+
+            const filtered = activeFilter === 'all' ? allOrdersCache : allOrdersCache.filter(o => o.status === activeFilter);
+
+            if (filtered.length === 0) {
+                statusText.textContent = '';
+                list.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-16 text-center">
+                        <span class="text-5xl mb-3">📭</span>
+                        <p class="text-gray-500 font-medium mb-1">No orders here yet</p>
+                        <p class="text-sm text-gray-400 mb-4">Browse the catalog and request your first rental.</p>
+                        <a href="catalog.html" class="bg-orange-500 hover:bg-orange-600 text-white rounded-lg px-4 py-2 text-sm font-medium">Browse Catalog</a>
+                    </div>
+                `;
+                return;
+            }
+            statusText.textContent = `${filtered.length} order(s)`;
+
+            list.innerHTML = filtered.map(o => {
+                const badgeClass = STATUS_STYLES[o.status] || 'bg-gray-100 text-gray-600';
+                const itemsSummary = o.items.map(i => `${i.equipment_name} (x${i.quantity})`).join(', ');
+
+                return `
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <p class="font-medium text-gray-800">Order #${o.id}</p>
+                        <span class="text-xs font-medium px-3 py-1 rounded-full capitalize ${badgeClass}">${o.status}</span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-1">${itemsSummary}</p>
+                    <p class="text-xs text-gray-400">Requested ${formatDateTime(o.requested_at)}</p>
+                    ${o.due_date ? `<p class="text-xs text-gray-400">Due back: ${new Date(o.due_date).toLocaleDateString()}</p>` : ''}
+                    ${o.notes ? `<p class="text-xs text-gray-400 mt-1">"${o.notes}"</p>` : ''}
+                    ${o.status === 'pending' ? `
+                        <div class="mt-3">
+                            <button onclick="cancelOrder(${o.id}, this)"
+                                class="text-xs bg-red-50 hover:bg-red-100 text-red-600 rounded-lg px-3 py-1.5 font-medium disabled:opacity-50">
+                                Cancel Order
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+                `;
+            }).join('');
+        }
+
+        async function loadOrders() {
+            const statusText = document.getElementById('status-text');
+            statusText.textContent = '';
+            renderSkeletons();
+            try {
+                const data = await apiFetch('/orders');
+                allOrdersCache = data.orders || [];
+                renderList();
+            } catch (err) {
+                statusText.textContent = `Error: ${err.message}`;
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function cancelOrder(orderId, btnEl) {
+            const confirmed = await showConfirm('This will cancel your pending order request.', 'Cancel this order?');
+            if (!confirmed) return;
+
+            btnEl.disabled = true;
+            btnEl.textContent = 'Cancelling...';
+            try {
+                await apiFetch(`/orders/${orderId}/cancel`, { method: 'PUT' });
+                showToast('Order cancelled.', 'success');
+                loadOrders();
+            } catch (err) {
+                showToast(err.message, 'error');
+                btnEl.disabled = false;
+                btnEl.textContent = 'Cancel Order';
+            }
+        }
+
+        renderFilters();
+        loadOrders();
+    </script>
+</body>
+</html>
