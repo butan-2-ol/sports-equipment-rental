@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard — Sports Equipment Rental</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex">
+
+    <!-- Mobile overlay -->
+    <div id="sidebar-overlay" onclick="toggleMobileSidebar()" class="hidden fixed inset-0 bg-black/40 z-30 md:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed md:static inset-y-0 left-0 w-64 bg-white border-r border-gray-200 flex flex-col px-4 py-6 z-40 transform -translate-x-full md:translate-x-0 transition-transform duration-200">
+        <div class="flex items-center justify-between gap-2 px-2 mb-8">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🏐</span>
+                <span class="font-semibold text-lg text-gray-800">SportsRent</span>
+            </div>
+            <button onclick="toggleMobileSidebar()" class="md:hidden text-gray-400 hover:text-gray-600 text-xl">&times;</button>
+        </div>
+
+        <nav class="flex flex-col gap-1 text-sm mb-6">
+            <a href="catalog.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100">
+                📦 Catalog
+            </a>
+            <a href="my-rentals.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-gray-600 hover:bg-gray-100">
+                📋 My Rentals
+            </a>
+            <a href="admin-dashboard.html" class="flex items-center gap-3 px-3 py-2 rounded-lg bg-orange-50 text-orange-600 font-medium">
+                🛠️ Admin Dashboard
+            </a>
+        </nav>
+
+        <div class="mt-auto pt-6">
+            <div id="nav-user" class="text-sm"></div>
+        </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 px-8 py-6">
+        <div class="flex items-center gap-3 mb-6">
+            <button onclick="toggleMobileSidebar()" class="md:hidden text-gray-600 text-2xl leading-none">☰</button>
+            <h1 class="text-xl font-semibold text-gray-800">Admin Dashboard</h1>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-6 border-b border-gray-200 mb-6 text-sm">
+            <button id="tab-equipment" onclick="switchTab('equipment')"
+                class="pb-2 border-b-2 border-orange-500 text-orange-600 font-medium">
+                Equipment Management
+            </button>
+            <button id="tab-rentals" onclick="switchTab('rentals')"
+                class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                Rental Requests
+                <span id="pending-count-badge" class="hidden ml-1 bg-red-500 text-white text-xs rounded-full px-1.5"></span>
+            </button>
+            <button id="tab-reports" onclick="switchTab('reports')"
+                class="pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                Reports
+            </button>
+        </div>
+
+        <!-- Equipment tab -->
+        <section id="panel-equipment">
+            <div class="flex justify-between items-center mb-4">
+                <input type="text" id="eq-search" placeholder="Search equipment..."
+                       class="border border-gray-300 rounded-lg px-4 py-2 w-72 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                <button onclick="openEquipmentModal()"
+                        class="bg-orange-500 hover:bg-orange-600 text-white rounded-lg px-4 py-2 text-sm font-medium">
+                    + Add Equipment
+                </button>
+            </div>
+            <p id="eq-status-text" class="text-sm text-gray-500 mb-3"></p>
+            <div class="overflow-x-auto bg-white rounded-xl border border-gray-100">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50 text-gray-600 text-left">
+                        <tr>
+                            <th class="px-4 py-3">Name</th>
+                            <th class="px-4 py-3">Category</th>
+                            <th class="px-4 py-3">Condition</th>
+                            <th class="px-4 py-3">Stock</th>
+                            <th class="px-4 py-3">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="equipment-table-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Rentals tab -->
+        <section id="panel-rentals" class="hidden">
+            <div class="flex gap-2 mb-4" id="rental-status-filters"></div>
+            <p id="rental-status-text" class="text-sm text-gray-500 mb-3"></p>
+            <div id="rentals-table" class="flex flex-col gap-3"></div>
+        </section>
+
+        <!-- Reports tab -->
+        <section id="panel-reports" class="hidden">
+            <p id="report-status-text" class="text-sm text-gray-500 mb-4"></p>
+
+            <!-- Summary cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1">Pending Requests</p>
+                    <p id="stat-pending" class="text-2xl font-semibold text-yellow-600">—</p>
+                </div>
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1">Overdue Orders</p>
+                    <p id="stat-overdue" class="text-2xl font-semibold text-red-600">—</p>
+                </div>
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1">Total Equipment</p>
+                    <p id="stat-equipment" class="text-2xl font-semibold text-gray-800">—</p>
+                </div>
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                    <p class="text-xs text-gray-500 mb-1">Total Users</p>
+                    <p id="stat-users" class="text-2xl font-semibold text-gray-800">—</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Most rented -->
+                <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
+                    <h3 class="font-semibold text-gray-800 mb-3">Most Rented Equipment</h3>
+                    <div id="top-equipment-list" class="flex flex-col gap-2 text-sm"></div>
+                </div>
+
+                <!-- Low stock -->
+                <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm">
+                    <h3 class="font-semibold text-gray-800 mb-3">Low Stock Alerts</h3>
+                    <div id="low-stock-list" class="flex flex-col gap-2 text-sm"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Add/Edit Equipment modal -->
+    <div id="equipment-modal" class="hidden fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-6 w-full max-w-md shadow-xl">
+            <h3 id="equipment-modal-title" class="text-lg font-semibold mb-4 text-gray-800">Add Equipment</h3>
+            <input type="hidden" id="eq-id">
+            <div class="flex flex-col gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                    <input type="text" id="eq-name" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                    <div class="flex gap-2">
+                        <select id="eq-category" class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                        </select>
+                        <button type="button" onclick="promptNewCategory()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg px-3">+ New</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <textarea id="eq-description" rows="2" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Image URL (optional)</label>
+                    <input type="text" id="eq-image" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                </div>
+                <div id="eq-quantity-wrapper">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Total Quantity</label>
+                    <input type="number" id="eq-quantity" min="0" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                    <p class="text-xs text-gray-400 mt-1">Only used when creating new equipment.</p>
+                </div>
+            </div>
+            <p id="equipment-modal-error" class="text-red-600 text-sm mt-2"></p>
+            <div class="flex justify-end gap-2 mt-5">
+                <button id="eq-cancel-btn" onclick="closeEquipmentModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg px-4 py-2 text-sm">Cancel</button>
+                <button id="eq-save-btn" onclick="saveEquipment()" class="bg-orange-500 hover:bg-orange-600 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:bg-orange-300 disabled:cursor-not-allowed">
+                    Save
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../js/app.js"></script>
+    <script>
+        const user = authGuard(['admin', 'staff']);
+
+        // ===================== TAB SWITCHING =====================
+        function switchTab(tab) {
+            document.getElementById('panel-equipment').classList.toggle('hidden', tab !== 'equipment');
+            document.getElementById('panel-rentals').classList.toggle('hidden', tab !== 'rentals');
+            document.getElementById('panel-reports').classList.toggle('hidden', tab !== 'reports');
+
+            ['equipment', 'rentals', 'reports'].forEach(t => {
+                document.getElementById(`tab-${t}`).className = t === tab
+                    ? 'pb-2 border-b-2 border-orange-500 text-orange-600 font-medium'
+                    : 'pb-2 border-b-2 border-transparent text-gray-500 hover:text-gray-700';
+            });
+
+            if (tab === 'rentals') loadRentals();
+            if (tab === 'reports') loadReports();
+        }
+
+        // ===================== REPORTS TAB =====================
+        async function loadReports() {
+            const statusText = document.getElementById('report-status-text');
+            statusText.textContent = '';
+            ['stat-pending', 'stat-overdue', 'stat-equipment', 'stat-users'].forEach(id => {
+                document.getElementById(id).innerHTML = `<span class="inline-block w-8 h-6 bg-gray-200 rounded animate-pulse"></span>`;
+            });
+            document.getElementById('top-equipment-list').innerHTML = `<div class="h-20 bg-gray-100 rounded animate-pulse"></div>`;
+            document.getElementById('low-stock-list').innerHTML = `<div class="h-20 bg-gray-100 rounded animate-pulse"></div>`;
+            try {
+                const data = await apiFetch('/reports/summary');
+                const s = data.summary;
+
+                document.getElementById('stat-pending').textContent = s.ordersByStatus.pending || 0;
+                document.getElementById('stat-overdue').textContent = s.ordersByStatus.overdue || 0;
+                document.getElementById('stat-equipment').textContent = s.totalEquipment;
+                document.getElementById('stat-users').textContent = s.totalUsers;
+
+                const topList = document.getElementById('top-equipment-list');
+                topList.innerHTML = s.topEquipment.length === 0
+                    ? `<p class="text-gray-400">No rental activity yet.</p>`
+                    : s.topEquipment.map((item, i) => `
+                        <div class="flex justify-between items-center border-b border-gray-50 pb-2">
+                            <span class="text-gray-700">${i + 1}. ${item.name}</span>
+                            <span class="font-medium text-gray-800">${item.total_rented} rented</span>
+                        </div>
+                    `).join('');
+
+                const lowStockList = document.getElementById('low-stock-list');
+                lowStockList.innerHTML = s.lowStock.length === 0
+                    ? `<p class="text-gray-400">All equipment well-stocked.</p>`
+                    : s.lowStock.map(item => `
+                        <div class="flex justify-between items-center border-b border-gray-50 pb-2">
+                            <span class="text-gray-700">${item.name}</span>
+                            <span class="font-medium text-red-600">${item.quantity_available}/${item.quantity_total} left</span>
+                        </div>
+                    `).join('');
+
+                statusText.textContent = '';
+            } catch (err) {
+                statusText.textContent = `Error: ${err.message}`;
+                showToast(err.message, 'error');
+            }
+        }
+
+        // ===================== EQUIPMENT TAB =====================
+        let equipmentCache = [];
+        let categoriesCache = [];
+        let editingEquipmentId = null;
+
+        async function loadCategories() {
+            try {
+                const data = await apiFetch('/categories');
+                categoriesCache = data.categories || [];
+                const select = document.getElementById('eq-category');
+                select.innerHTML = categoriesCache.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            } catch (err) {
+                console.error('Failed to load categories', err);
+            }
+        }
+
+        function categoryName(id) {
+            const cat = categoriesCache.find(c => c.id === id);
+            return cat ? cat.name : `#${id}`;
+        }
+
+        async function promptNewCategory() {
+            const name = prompt('New category name:');
+            if (!name || name.trim() === '') return;
+            try {
+                await apiFetch('/categories', {
+                    method: 'POST',
+                    body: JSON.stringify({ name: name.trim() }),
+                });
+                await loadCategories();
+                showToast(`Category "${name.trim()}" added.`, 'success');
+                // select the newly added one
+                const newCat = categoriesCache.find(c => c.name === name.trim());
+                if (newCat) document.getElementById('eq-category').value = newCat.id;
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function promptRestock(equipmentId, name) {
+            const amountStr = prompt(`How many new units of "${name}" are you adding?`);
+            if (!amountStr) return;
+            const additional_quantity = parseInt(amountStr, 10);
+            if (!additional_quantity || additional_quantity <= 0) {
+                showToast('Please enter a valid positive number.', 'error');
+                return;
+            }
+            try {
+                await apiFetch(`/equipment/${equipmentId}/restock`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ additional_quantity }),
+                });
+                showToast(`Added ${additional_quantity} unit(s) to "${name}".`, 'success');
+                loadEquipmentTable(document.getElementById('eq-search').value);
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function renderEquipmentSkeleton() {
+            const tbody = document.getElementById('equipment-table-body');
+            tbody.innerHTML = Array(4).fill(0).map(() => `
+                <tr class="border-t border-gray-100 animate-pulse">
+                    <td class="px-4 py-3"><div class="h-4 bg-gray-200 rounded w-32"></div></td>
+                    <td class="px-4 py-3"><div class="h-4 bg-gray-100 rounded w-20"></div></td>
+                    <td class="px-4 py-3"><div class="h-4 bg-gray-100 rounded w-16"></div></td>
+                    <td class="px-4 py-3"><div class="h-4 bg-gray-100 rounded w-16"></div></td>
+                    <td class="px-4 py-3"><div class="h-4 bg-gray-100 rounded w-24"></div></td>
+                </tr>
+            `).join('');
+        }
+
+        async function loadEquipmentTable(searchTerm = '') {
+            const statusText = document.getElementById('eq-status-text');
+            statusText.textContent = '';
+            renderEquipmentSkeleton();
+            try {
+                const path = searchTerm ? `/equipment/search?q=${encodeURIComponent(searchTerm)}` : '/equipment';
+                const data = await apiFetch(path);
+                equipmentCache = data.allEquipments || data.equipment || [];
+                renderEquipmentTable();
+            } catch (err) {
+                statusText.textContent = `Error: ${err.message}`;
+                showToast(err.message, 'error');
+            }
+        }
+
+        function renderEquipmentTable() {
+            const tbody = document.getElementById('equipment-table-body');
+            const statusText = document.getElementById('eq-status-text');
+
+            if (equipmentCache.length === 0) {
+                tbody.innerHTML = `
+                    <tr><td colspan="5" class="px-4 py-12 text-center">
+                        <div class="flex flex-col items-center">
+                            <span class="text-4xl mb-2">📦</span>
+                            <p class="text-gray-500 font-medium mb-1">No equipment yet</p>
+                            <p class="text-sm text-gray-400 mb-3">Add your first piece of equipment to get started.</p>
+                            <button onclick="openEquipmentModal()" class="bg-orange-500 hover:bg-orange-600 text-white rounded-lg px-4 py-2 text-sm font-medium">+ Add Equipment</button>
+                        </div>
+                    </td></tr>`;
+                statusText.textContent = '';
+                return;
+            }
+            statusText.textContent = `${equipmentCache.length} item(s)`;
+
+            tbody.innerHTML = equipmentCache.map(item => `
+                <tr class="border-t border-gray-100">
+                    <td class="px-4 py-3 font-medium text-gray-800">${item.name}</td>
+                    <td class="px-4 py-3 text-gray-600">${categoryName(item.category_id)}</td>
+                    <td class="px-4 py-3 text-gray-600 capitalize">${item.condition_status}</td>
+                    <td class="px-4 py-3 text-gray-600">${item.quantity_available}/${item.quantity_total}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex gap-2">
+                            <button onclick='openEquipmentModal(${JSON.stringify(item)})' class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg px-3 py-1.5">Edit</button>
+                            <button onclick="promptRestock(${item.id}, '${item.name.replace(/'/g, "\\'")}')" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg px-3 py-1.5">Restock</button>
+                            <button onclick="deleteEquipment(${item.id}, this)" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 rounded-lg px-3 py-1.5 disabled:opacity-50">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openEquipmentModal(item = null) {
+            editingEquipmentId = item ? item.id : null;
+            document.getElementById('equipment-modal-title').textContent = item ? 'Edit Equipment' : 'Add Equipment';
+            document.getElementById('eq-name').value = item ? item.name : '';
+            document.getElementById('eq-category').value = item ? item.category_id : (categoriesCache[0] ? categoriesCache[0].id : '');
+            document.getElementById('eq-description').value = item ? item.description || '' : '';
+            document.getElementById('eq-image').value = item ? item.image_url || '' : '';
+            document.getElementById('eq-quantity').value = item ? item.quantity_total : '';
+            // quantity_total only applies when creating — editing doesn't touch stock levels here
+            document.getElementById('eq-quantity-wrapper').classList.toggle('hidden', !!item);
+            document.getElementById('equipment-modal-error').textContent = '';
+            resetEquipmentSaveButton();
+            document.getElementById('equipment-modal').classList.remove('hidden');
+        }
+
+        function closeEquipmentModal() {
+            document.getElementById('equipment-modal').classList.add('hidden');
+        }
+
+        function resetEquipmentSaveButton() {
+            const btn = document.getElementById('eq-save-btn');
+            btn.disabled = false;
+            btn.textContent = 'Save';
+        }
+
+        async function saveEquipment() {
+            const saveBtn = document.getElementById('eq-save-btn');
+            const cancelBtn = document.getElementById('eq-cancel-btn');
+            const errorEl = document.getElementById('equipment-modal-error');
+            errorEl.textContent = '';
+
+            const name = document.getElementById('eq-name').value.trim();
+            const category_id = parseInt(document.getElementById('eq-category').value, 10);
+            const description = document.getElementById('eq-description').value.trim();
+            const image_url = document.getElementById('eq-image').value.trim();
+            const quantity_total = parseInt(document.getElementById('eq-quantity').value, 10);
+
+            // Client-side checks before hitting the API
+            if (!name) {
+                errorEl.textContent = 'Name is required.';
+                return;
+            }
+            if (!category_id) {
+                errorEl.textContent = 'Please select a category.';
+                return;
+            }
+            if (!editingEquipmentId && (!quantity_total || quantity_total <= 0)) {
+                errorEl.textContent = 'Enter a valid starting quantity.';
+                return;
+            }
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+            cancelBtn.disabled = true;
+
+            try {
+                if (editingEquipmentId) {
+                    await apiFetch(`/equipment/${editingEquipmentId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ name, category_id, description }),
+                    });
+                } else {
+                    await apiFetch('/equipment', {
+                        method: 'POST',
+                        body: JSON.stringify({ category_id, name, description, image_url, quantity_total }),
+                    });
+                }
+                closeEquipmentModal();
+                showToast(editingEquipmentId ? 'Equipment updated.' : 'Equipment added.', 'success');
+                loadEquipmentTable(document.getElementById('eq-search').value);
+            } catch (err) {
+                errorEl.textContent = err.message;
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+                cancelBtn.disabled = false;
+            }
+        }
+
+        async function deleteEquipment(id, btnEl) {
+            const confirmed = await showConfirm('This equipment will be marked inactive and hidden from the catalog.', 'Delete this equipment?');
+            if (!confirmed) return;
+
+            btnEl.disabled = true;
+            btnEl.textContent = 'Deleting...';
+            try {
+                await apiFetch(`/equipment/${id}`, { method: 'DELETE' });
+                showToast('Equipment deleted.', 'success');
+                loadEquipmentTable(document.getElementById('eq-search').value);
+            } catch (err) {
+                showToast(err.message, 'error');
+                btnEl.disabled = false;
+                btnEl.textContent = 'Delete';
+            }
+        }
+
+        document.getElementById('eq-search').addEventListener('input', (e) => {
+            loadEquipmentTable(e.target.value);
+        });
+
+        // ===================== RENTALS TAB =====================
+        let rentalsCache = [];
+        let rentalFilter = 'pending';
+
+        const STATUS_STYLES = {
+            pending:   'bg-yellow-100 text-yellow-700',
+            approved:  'bg-green-100 text-green-700',
+            rejected:  'bg-red-100 text-red-700',
+            returned:  'bg-indigo-100 text-indigo-700',
+            cancelled: 'bg-gray-100 text-gray-600',
+            overdue:   'bg-red-200 text-red-800',
+        };
+
+        function renderRentalFilters() {
+            const statuses = ['pending', 'approved', 'overdue', 'returned', 'rejected', 'cancelled', 'all'];
+            const container = document.getElementById('rental-status-filters');
+            container.innerHTML = statuses.map(s => `
+                <button onclick="setRentalFilter('${s}')"
+                    class="text-xs px-3 py-1.5 rounded-full border capitalize
+                    ${rentalFilter === s ? 'border-orange-400 bg-orange-50 text-orange-600 font-medium' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}">
+                    ${s}
+                </button>
+            `).join('');
+        }
+
+        function setRentalFilter(status) {
+            rentalFilter = status;
+            renderRentalFilters();
+            renderRentalsList();
+        }
+
+        function formatDateTime(isoString) {
+            if (!isoString) return '—';
+            const d = new Date(isoString);
+            return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function renderRentalsSkeleton() {
+            const container = document.getElementById('rentals-table');
+            container.innerHTML = Array(3).fill(0).map(() => `
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm animate-pulse flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-lg bg-gray-200"></div>
+                    <div class="flex-1">
+                        <div class="h-4 bg-gray-200 rounded w-1/3 mb-2"></div>
+                        <div class="h-3 bg-gray-100 rounded w-2/3"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadRentals() {
+            const statusText = document.getElementById('rental-status-text');
+            statusText.textContent = '';
+            renderRentalsSkeleton();
+            try {
+                const data = await apiFetch('/orders');
+                rentalsCache = data.orders || [];
+                renderRentalFilters();
+                renderRentalsList();
+                updatePendingBadge();
+            } catch (err) {
+                statusText.textContent = `Error: ${err.message}`;
+                showToast(err.message, 'error');
+            }
+        }
+
+        function updatePendingBadge() {
+            const pendingCount = rentalsCache.filter(r => r.status === 'pending').length;
+            const badge = document.getElementById('pending-count-badge');
+            if (pendingCount > 0) {
+                badge.textContent = pendingCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function renderRentalsList() {
+            const container = document.getElementById('rentals-table');
+            const statusText = document.getElementById('rental-status-text');
+
+            const filtered = rentalFilter === 'all'
+                ? rentalsCache
+                : rentalsCache.filter(r => r.status === rentalFilter);
+
+            if (filtered.length === 0) {
+                statusText.textContent = '';
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-16 text-center">
+                        <span class="text-5xl mb-3"></span>
+                        <p class="text-gray-500 font-medium">Nothing here right now</p>
+                        <p class="text-sm text-gray-400">No orders match this filter.</p>
+                    </div>
+                `;
+                return;
+            }
+            statusText.textContent = `${filtered.length} order(s)`;
+
+            container.innerHTML = filtered.map(o => {
+                const badgeClass = STATUS_STYLES[o.status] || 'bg-gray-100 text-gray-600';
+                const itemsSummary = o.items.map(i => `${i.equipment_name} (x${i.quantity})`).join(', ');
+
+                let actions = '';
+                if (o.status === 'pending') {
+                    actions = `
+                        <button onclick="approveOrder(${o.id}, this)" class="text-xs bg-green-50 hover:bg-green-100 text-green-700 rounded-lg px-3 py-1.5 font-medium disabled:opacity-50">Approve</button>
+                        <button onclick="rejectOrder(${o.id}, this)" class="text-xs bg-red-50 hover:bg-red-100 text-red-600 rounded-lg px-3 py-1.5 font-medium disabled:opacity-50">Reject</button>
+                    `;
+                } else if (o.status === 'approved' || o.status === 'overdue') {
+                    actions = `
+                        <button onclick="returnOrder(${o.id}, this)" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg px-3 py-1.5 font-medium disabled:opacity-50">Mark Returned</button>
+                    `;
+                }
+
+                return `
+                <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm flex items-center justify-between">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-lg bg-orange-50 flex items-center justify-center text-orange-500 text-lg">📦</div>
+                        <div>
+                            <p class="font-medium text-gray-800">Order #${o.id} — ${o.renter_name}</p>
+                            <p class="text-xs text-gray-500">${itemsSummary}</p>
+                            <p class="text-xs text-gray-400">Requested ${formatDateTime(o.requested_at)}</p>
+                            ${o.notes ? `<p class="text-xs text-gray-400 mt-0.5">"${o.notes}"</p>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-medium px-3 py-1 rounded-full capitalize ${badgeClass}">${o.status}</span>
+                        ${actions}
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        async function approveOrder(id, btnEl) {
+            const confirmed = await showConfirm('This will deduct stock for every item in this order.', 'Approve this order?');
+            if (!confirmed) return;
+
+            btnEl.disabled = true;
+            btnEl.textContent = 'Approving...';
+            try {
+                await apiFetch(`/orders/${id}/approve`, { method: 'PUT' });
+                showToast('Order approved.', 'success');
+                loadRentals();
+                loadEquipmentTable();
+            } catch (err) {
+                showToast(err.message, 'error');
+                btnEl.disabled = false;
+                btnEl.textContent = 'Approve';
+            }
+        }
+
+        async function rejectOrder(id, btnEl) {
+            const confirmed = await showConfirm('The renter will be notified by email.', 'Reject this order?');
+            if (!confirmed) return;
+
+            btnEl.disabled = true;
+            btnEl.textContent = 'Rejecting...';
+            try {
+                await apiFetch(`/orders/${id}/reject`, { method: 'PUT' });
+                showToast('Order rejected.', 'success');
+                loadRentals();
+            } catch (err) {
+                showToast(err.message, 'error');
+                btnEl.disabled = false;
+                btnEl.textContent = 'Reject';
+            }
+        }
+
+        async function returnOrder(id, btnEl) {
+            const confirmed = await showConfirm('This will restock every item in this order.', 'Mark this order as returned?');
+            if (!confirmed) return;
+
+            btnEl.disabled = true;
+            btnEl.textContent = 'Processing...';
+            try {
+                await apiFetch(`/orders/${id}/return`, { method: 'PUT' });
+                showToast('Order marked as returned.', 'success');
+                loadRentals();
+                loadEquipmentTable();
+            } catch (err) {
+                showToast(err.message, 'error');
+                btnEl.disabled = false;
+                btnEl.textContent = 'Mark Returned';
+            }
+        }
+
+        // ===================== INIT =====================
+        (async () => {
+            await loadCategories(); // must resolve before equipment table renders category names
+            loadEquipmentTable();
+            loadRentals(); // preload so the pending badge shows even before switching tabs
+        })();
+    </script>
+</body>
+</html>
